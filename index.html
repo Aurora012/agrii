@@ -1,0 +1,844 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Agri-Manager: The Crop Challenge</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Custom font and basic styling */
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;700;800;900&family=Inter:wght@400;700;900&display=swap');
+        
+        /* --- CORE LAYOUT: NON-SCROLLABLE FIX --- */
+        html, body {
+            height: 100%;
+            margin: 0;
+            padding: 0;
+            overflow: hidden; 
+        }
+        
+        /* ==========================================================================
+           --- DARK THEME (DEFAULT - RESTORED TO ORIGINAL) ---
+           ========================================================================== */
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0d121c; /* Original Dark Blue/Charcoal */
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            transition: background-color 0.5s ease;
+        }
+
+        #game-container {
+            height: 95vh; 
+            max-height: 850px; 
+            width: 100%;
+            max-width: 500px; 
+            display: flex;
+            flex-direction: column;
+            position: relative;
+            
+            /* Original High-Tech Aesthetics */
+            background: #1a202c; 
+            box-shadow: 0 10px 30px rgba(0, 255, 127, 0.2), 0 0 0 5px rgba(0, 255, 127, 0.4); 
+            border-radius: 20px;
+            padding: 1.5rem; 
+            color: #e2e8f0; 
+            transition: all 0.5s ease;
+        }
+
+        .header-title {
+            font-family: 'Orbitron', sans-serif;
+            transition: all 0.4s ease; 
+        }
+        
+        #game-content {
+            flex-grow: 1;
+            overflow-y: hidden; 
+            padding-bottom: 0; 
+            display: flex; 
+            flex-direction: column;
+        }
+
+        /* --- PROGRESS BARS (Original Dark Mode Style) --- */
+        .progress-bar-fill {
+            position: relative;
+            z-index: 20;
+            transition: width 0.4s ease-in-out, background-color 0.4s ease-in-out; 
+            height: 100%;
+            border-radius: 9999px;
+            box-shadow: inset 0 0 5px rgba(0, 0, 0, 0.5);
+        }
+        
+        .bar-container {
+            position: relative; 
+            background-color: #2d3748; 
+            border-radius: 9999px;
+            box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.4);
+            overflow: hidden; 
+            height: 12px; /* Fixed height */
+        }
+
+        /* --- Optimal Range Markers for Bars (Restored) --- */
+        /* Moisture/Nutrients (30% to 70%) */
+        .optimal-range-30-70::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 30%; 
+            width: 40%; 
+            height: 100%;
+            background-color: rgba(0, 255, 127, 0.2); 
+            border-left: 1px dashed rgba(0, 255, 127, 0.7);
+            border-right: 1px dashed rgba(0, 255, 127, 0.7);
+            z-index: 10;
+            pointer-events: none;
+        }
+        
+        /* Pest (0% to 30% is optimal) */
+        .optimal-range-0-30::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0; 
+            width: 30%; 
+            height: 100%;
+            background-color: rgba(0, 255, 127, 0.2); 
+            border-right: 1px dashed rgba(0, 255, 127, 0.7);
+            z-index: 10;
+            pointer-events: none;
+        }
+
+        /* --- BUTTONS (Original Neon Style) --- */
+        .control-button {
+            transition: all 0.2s ease;
+            box-shadow: 0 0 10px rgba(0, 255, 127, 0.3); 
+            border: 2px solid;
+            font-weight: 700;
+            font-family: 'Orbitron', sans-serif; /* Enforce font */
+        }
+        .control-button:hover {
+            box-shadow: 0 0 15px rgba(0, 255, 127, 0.6);
+            transform: translateY(-2px);
+        }
+        .control-button:active {
+             transform: translateY(0);
+             box-shadow: 0 0 5px rgba(0, 255, 127, 0.8);
+        }
+        .control-button:disabled {
+            filter: grayscale(80%);
+            opacity: 0.4;
+            box-shadow: none;
+            transform: none;
+            cursor: not-allowed;
+        }
+        
+        /* --- ANIMATIONS (Restored Neon Glow) --- */
+        .crop-icon-healthy {
+            animation: glow-neon 1.5s infinite alternate;
+        }
+        @keyframes glow-neon {
+            from { text-shadow: 0 0 8px rgba(0, 255, 127, 0.5); }
+            to { text-shadow: 0 0 20px rgba(0, 255, 127, 0.9); }
+        }
+
+        .action-feedback {
+            animation: action-flash 0.3s ease-out;
+        }
+        @keyframes action-flash {
+            0% { transform: scale(1.0); box-shadow: 0 0 0 0 rgba(0, 255, 127, 0); }
+            50% { transform: scale(1.02); box-shadow: 0 0 10px 4px rgba(0, 255, 127, 0.8); }
+            100% { transform: scale(1.0); box-shadow: 0 0 10px rgba(0, 255, 127, 0.3); }
+        }
+        
+        .loader {
+            border: 4px solid #4a5568;
+            border-top: 4px solid #00ff7f; 
+            border-radius: 50%;
+            width: 30px;
+            height: 30px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-container" class="relative">
+    
+    <div class="flex flex-col items-center mb-4 pb-1 border-b border-[#00ff7f] relative w-full">
+        <h1 class="text-3xl font-extrabold text-[#00ff7f] text-center header-title">
+            AGRI-MANAGER
+        </h1>
+        <p class="text-[10px] tracking-widest text-gray-400 font-sans mt-1">CROP SURVIVAL SIMULATOR</p>
+    </div>
+    
+    <div class="flex justify-between items-center mb-4 bg-[#0d121c] p-3 rounded-xl shadow-xl border border-gray-700 text-center w-full">
+        <div class="flex flex-col">
+            <p class="text-[10px] font-bold text-gray-400 uppercase">Record</p>
+            <span id="high-score-value" class="text-purple-400 font-extrabold text-lg">0</span>
+        </div>
+        <div class="flex flex-col border-l border-r border-gray-700 px-4">
+            <p class="text-[10px] font-bold text-gray-400 uppercase">Perfect Days</p>
+            <span class="text-yellow-400 font-extrabold text-lg"><span id="management-rating">0</span><span class="text-xs text-gray-500">/30</span></span>
+        </div>
+        <div class="flex flex-col">
+            <p class="text-[10px] font-bold text-gray-400 uppercase">Cycle</p>
+            <span class="text-[#00ff7f] font-extrabold text-lg"><span id="cycle-count">0</span><span class="text-xs text-gray-500">/30</span></span>
+        </div>
+    </div>
+
+    <div id="initial-overlay" class="absolute inset-0 bg-[#1a202c] bg-opacity-95 flex items-center justify-center rounded-xl z-20 p-4 text-center backdrop-blur-sm">
+        
+        <div id="loading-overlay" class="flex flex-col items-center">
+             <div class="loader mb-4"></div>
+             <p class="text-gray-400 font-semibold">System Initializing...</p>
+        </div>
+        
+        <div id="main-start-screen" class="hidden bg-[#0d121c] p-6 rounded-xl shadow-2xl border-4 border-[#00ff7f]">
+            <h2 class="text-2xl font-extrabold text-[#00ff7f] mb-3 header-title">HARVEST CHALLENGE</h2>
+            <p class="text-gray-400 mb-5 font-semibold text-sm">
+                Keep resources in the <span class="text-[#00ff7f]">optimal range</span>. <br>Survive 30 days.
+            </p>
+            <button onclick="showDifficultySelection()" class="w-full bg-[#00ff7f] text-gray-900 font-black py-3 text-lg rounded-lg shadow-lg hover:bg-green-300 control-button border-green-300">
+                START SIMULATION
+            </button>
+            </div>
+        
+        <div id="difficulty-selection-content" class="hidden bg-[#0d121c] p-6 rounded-xl shadow-2xl border-4 border-[#00ff7f]">
+            <h2 class="text-2xl font-extrabold text-[#00ff7f] mb-3 header-title">SELECT DIFFICULTY</h2>
+            <p class="text-gray-400 mb-5 font-semibold text-sm">
+                Choose a difficulty level.
+            </p>
+            
+            <div class="space-y-3">
+                <button onclick="startSimulation('easy')" class="w-full bg-green-600 text-white font-black py-3 text-lg rounded-lg shadow-lg hover:bg-green-500 control-button border-green-400">
+                    EASY <span class="text-xs font-normal block opacity-80">Slow changes, forgiving</span>
+                </button>
+                <button onclick="startSimulation('medium')" class="w-full bg-yellow-600 text-gray-900 font-black py-3 text-lg rounded-lg shadow-lg hover:bg-yellow-500 control-button border-yellow-400">
+                    MEDIUM <span class="text-xs font-normal block opacity-80">Standard challenge</span>
+                </button>
+                <button onclick="startSimulation('hard')" class="w-full bg-red-600 text-white font-black py-3 text-lg rounded-lg shadow-lg hover:bg-red-500 control-button border-red-400">
+                    HARD <span class="text-xs font-normal block opacity-80">Fast changes, expert</span>
+                </button>
+            </div>
+             <button onclick="hideDifficultySelection()" class="mt-4 text-xs text-gray-500 hover:text-white underline">Back</button>
+        </div>
+    </div>
+    
+    <div id="game-content" class="opacity-0 transition-opacity duration-500 flex flex-col h-full">
+        
+        <div class="flex flex-col items-center justify-center p-3 bg-[#0d121c] rounded-xl mb-4 shadow-2xl border border-gray-700 relative flex-grow">
+            <div id="crop-icon" class="text-8xl mb-4 transition-transform duration-500 transform hover:scale-105">🌱</div>
+            <div id="crop-status-box" class="px-5 py-1 rounded-full font-extrabold text-base shadow-xl bg-green-600 text-white tracking-widest">HEALTHY</div>
+        </div>
+
+        <div class="space-y-3 mb-4 p-3 bg-[#0d121c] rounded-xl shadow-inner border border-gray-700">
+             
+             <div class="flex flex-col">
+                 <label class="text-sm font-bold text-purple-400 flex justify-between mb-1">
+                     ⚡ Energy (4 E/s): <span id="energy-value" class="text-base">100</span>
+                 </label>
+                 <div class="w-full bar-container">
+                     <div id="energy-bar" class="progress-bar-fill bg-purple-500" style="width: 100%;"></div>
+                 </div>
+             </div>
+
+             <div class="flex flex-col">
+                 <label class="text-sm font-bold text-blue-400 flex justify-between mb-1">
+                     💧 Moisture: <span id="moisture-value" class="text-base">50</span>%
+                 </label>
+                 <div class="w-full bar-container optimal-range-30-70">
+                     <div id="moisture-bar" class="progress-bar-fill bg-blue-500" style="width: 50%;"></div>
+                 </div>
+             </div>
+
+             <div class="flex flex-col">
+                 <label class="text-sm font-bold text-amber-400 flex justify-between mb-1">
+                     🧪 Nutrients: <span id="nutrient-value" class="text-base">50</span>%
+                 </label>
+                 <div class="w-full bar-container optimal-range-30-70">
+                     <div id="nutrient-bar" class="progress-bar-fill bg-amber-500" style="width: 50%;"></div>
+                 </div>
+             </div>
+             
+             <div class="flex flex-col">
+                 <label class="text-sm font-bold text-red-400 flex justify-between mb-1">
+                     🐜 Pests: <span id="pest-value" class="text-base">0</span>%
+                 </label>
+                 <div class="w-full bar-container optimal-range-0-30">
+                     <div id="pest-bar" class="progress-bar-fill bg-green-500" style="width: 0%;"></div>
+                 </div>
+             </div>
+        </div>
+
+        <div id="controls" class="grid grid-cols-3 gap-3 mt-auto"> 
+            <button id="btn-aero-irrigate" onclick="handleAction('moisture', 'add', 'Water', this)" class="bg-blue-600 hover:bg-blue-500 text-white py-2 rounded-lg control-button border-blue-400 text-xs md:text-sm flex flex-col items-center justify-center">
+                <span class="text-lg mb-1">💧</span>WATER (10E)<span class="text-[10px] text-gray-300 font-mono mt-1">(KEY: J)</span>
+            </button>
+            <button id="btn-microbial-feed" onclick="handleAction('nutrient', 'add', 'Fertilize', this)" class="bg-amber-600 hover:bg-amber-500 text-white py-2 rounded-lg control-button border-amber-400 text-xs md:text-sm flex flex-col items-center justify-center">
+                <span class="text-lg mb-1">🧪</span>FEED (10E)<span class="text-[10px] text-gray-300 font-mono mt-1">(KEY: K)</span>
+            </button>
+            <button id="btn-sonic-shield" onclick="handleAction('pest', 'subtract', 'Shield', this)" class="bg-red-600 hover:bg-red-500 text-white py-2 rounded-lg control-button border-red-400 text-xs md:text-sm flex flex-col items-center justify-center">
+                <span class="text-lg mb-1">🛡️</span>SHIELD (10E)<span class="text-[10px] text-gray-300 font-mono mt-1">(KEY: L)</span>
+            </button>
+        </div>
+        
+        <div class="mt-3">
+            <button id="btn-pause" onclick="togglePause()" class="w-full bg-gray-600 hover:bg-gray-500 text-white py-2 rounded-lg control-button border-gray-400 text-sm uppercase font-bold tracking-widest">
+                ⏸️ Pause Simulation
+            </button>
+        </div>
+    </div>
+    
+    <div id="message-modal" class="hidden fixed inset-0 bg-black bg-opacity-80 flex items-center justify-center p-4 z-50">
+        <div id="modal-content" class="bg-[#1a202c] p-6 rounded-xl shadow-2xl text-center max-w-sm border-4">
+            <h2 id="modal-title" class="text-2xl font-extrabold mb-3 text-[#00ff7f] header-title"></h2>
+            <p id="modal-message" class="text-gray-100 mb-5 text-sm font-medium"></p>
+            <button id="modal-action-button" onclick="hideModal()" class="bg-[#00ff7f] text-gray-900 font-bold px-6 py-2 rounded-lg hover:bg-green-300 control-button text-base border-green-300">
+                Acknowledge & Continue
+            </button>
+        </div>
+    </div>
+
+</div>
+
+<script type="module">
+    // --- Firebase Imports (Keeping for structure) ---
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, getDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // --- Global Firebase and State Variables ---
+    let app, db, auth;
+    let userId = null; 
+    let isAuthReady = false; 
+    let highScore = 0;
+    
+    // REMOVED: Theme Tracking variable
+
+    // --- VICTORY CONDITIONS ---
+    const MAX_POSSIBLE_SCORE = 500;
+    const MAX_CYCLE = 30; 
+    
+    // --- DIFFICULTY CONFIGURATION ---
+    const DIFFICULTY_SETTINGS = {
+        easy: { speed: 1500, decay: 2, randomDecay: 2, pestIncrease: 3, randomPestIncrease: 2, label: "EASY" },
+        medium: { speed: 1000, decay: 4, randomDecay: 3, pestIncrease: 6, randomPestIncrease: 3, label: "MEDIUM" },
+        hard: { speed: 700, decay: 6, randomDecay: 4, pestIncrease: 9, randomPestIncrease: 4, label: "HARD" }
+    };
+    
+    // --- Game Variables ---
+    let soilMoisture = 50;
+    let nutrientLevel = 50;
+    let pestInfestation = 0;
+    let energy = 100; 
+    let cycle = 0;
+    let score = 0; 
+    let perfectCycles = 0; 
+    let gameInterval;
+    let isGamePaused = false; 
+    let isGameOver = false;
+    let isGameStarted = false;
+    let currentDifficulty = DIFFICULTY_SETTINGS.easy;
+    
+    const ACTION_COST = 10; 
+    const ENERGY_RECHARGE_PER_CYCLE = 4; 
+    const MAX_VALUE = 100;
+    const MIN_VALUE = 0;
+    
+    const getRandomBoost = () => 25 + Math.random() * 10; 
+    
+    // --- DOM Elements ---
+    const elements = {
+        moistureBar: document.getElementById('moisture-bar'),
+        nutrientBar: document.getElementById('nutrient-bar'),
+        pestBar: document.getElementById('pest-bar'),
+        energyBar: document.getElementById('energy-bar'), 
+        moistureValue: document.getElementById('moisture-value'),
+        nutrientValue: document.getElementById('nutrient-value'),
+        pestValue: document.getElementById('pest-value'),
+        energyValue: document.getElementById('energy-value'), 
+        highScoreValue: document.getElementById('high-score-value'),
+        managementRating: document.getElementById('management-rating'),
+        cropStatusBox: document.getElementById('crop-status-box'),
+        cropIcon: document.getElementById('crop-icon'),
+        cycleCount: document.getElementById('cycle-count'),
+        messageModal: document.getElementById('message-modal'),
+        modalTitle: document.getElementById('modal-title'),
+        modalMessage: document.getElementById('modal-message'),
+        modalContent: document.getElementById('modal-content'), 
+        modalButton: document.getElementById('modal-action-button'), 
+        initialOverlay: document.getElementById('initial-overlay'),
+        loadingOverlay: document.getElementById('loading-overlay'),
+        mainStartScreen: document.getElementById('main-start-screen'), 
+        difficultySelectionContent: document.getElementById('difficulty-selection-content'), 
+        gameContent: document.getElementById('game-content'),
+        headerTitle: document.querySelector('h1.header-title'),
+        pauseButton: document.getElementById('btn-pause'),
+        // REMOVED: themeToggleButton
+        buttons: [
+            document.getElementById('btn-aero-irrigate'),
+            document.getElementById('btn-microbial-feed'),
+            document.getElementById('btn-sonic-shield'),
+        ]
+    };
+    
+    const clamp = (value) => Math.min(MAX_VALUE, Math.max(MIN_VALUE, value));
+
+    // --- Firebase Persistence Functions ---
+    const getDocRef = (uid) => {
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+        return doc(db, `artifacts/${appId}/public/data/agri_manager/${uid}`);
+    };
+
+    async function saveGameState() {
+        if (!db || !userId) return;
+        try {
+            await setDoc(getDocRef(userId), { highScore: highScore, lastUpdated: new Date() }, { merge: true });
+        } catch (e) { console.error("Error saving game state: ", e); }
+    }
+
+    async function loadGameState() {
+        if (!db || !userId) {
+            highScore = 0;
+            finishLoading();
+            return;
+        }
+        
+        try {
+            const docSnap = await getDoc(getDocRef(userId));
+            if (docSnap.exists()) {
+                highScore = docSnap.data().highScore !== undefined ? docSnap.data().highScore : 0;
+            } else {
+                highScore = 0;
+                await saveGameState();
+            }
+        } catch (e) {
+            console.error("Error loading game state: ", e);
+        } finally {
+            finishLoading();
+            isAuthReady = true; 
+        }
+    }
+    
+    function finishLoading() {
+        updateDisplay();
+        elements.loadingOverlay.classList.add('hidden');
+        elements.mainStartScreen.classList.remove('hidden'); 
+    }
+
+    async function initializeFirebase() {
+        try {
+            const firebaseConfig = JSON.parse(typeof __firebase_config !== 'undefined' ? __firebase_config : '{}');
+            const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+
+            if (Object.keys(firebaseConfig).length === 0) {
+                 await loadGameState(); 
+                 return;
+            }
+
+            app = initializeApp(firebaseConfig);
+            db = getFirestore(app);
+            auth = getAuth(app);
+            
+            if (initialAuthToken) {
+                await signInWithCustomToken(auth, initialAuthToken);
+            } else {
+                await signInAnonymously(auth);
+            }
+            
+            userId = auth.currentUser?.uid || crypto.randomUUID();
+            await loadGameState(); 
+
+        } catch (e) {
+            console.error("Firebase initialization failed:", e);
+            await loadGameState(); 
+        }
+    }
+
+    // REMOVED: Theme Toggle Functions
+
+    // --- Core Game Functions ---
+
+    function getStatusAndIcon() {
+        let status = 'HEALTHY';
+        let bgColor = 'bg-green-600'; // Fixed standard color classes
+        let icon = '🌱';
+        let statusTextColor = 'text-white';
+
+        const lowStress = soilMoisture < 30 || nutrientLevel < 30;
+        const highStress = soilMoisture > 70 || nutrientLevel > 70;
+        const threatStress = pestInfestation > 30; 
+        const criticalStress = soilMoisture < 5 || nutrientLevel < 5 || pestInfestation > 90 || soilMoisture >= 95 || nutrientLevel >= 95;
+
+        if (criticalStress) {
+            status = 'DYING';
+            bgColor = 'bg-red-800';
+            icon = '💀';
+            statusTextColor = 'text-white';
+        } else if (lowStress || highStress || threatStress) {
+            status = 'STRESSED';
+            bgColor = 'bg-yellow-500';
+            icon = '⚠️';
+            statusTextColor = 'text-gray-900';
+        }
+        
+        // REMOVED: Specific override for light mode text readability (isDarkTheme check)
+        // Since we are always dark, we keep the default colors
+
+        return { status, bgColor, icon, statusTextColor };
+    }
+    
+    function isCyclePerfect() {
+        const moistureOk = soilMoisture >= 30 && soilMoisture <= 70;
+        const nutrientOk = nutrientLevel >= 30 && nutrientLevel <= 70;
+        const pestOk = pestInfestation < 30;
+        return moistureOk && nutrientOk && pestOk;
+    }
+
+    function updateDisplay() {
+        // 1. Update Progress Bars
+        elements.moistureBar.style.width = `${soilMoisture}%`;
+        elements.nutrientBar.style.width = `${nutrientLevel}%`;
+        elements.pestBar.style.width = `${pestInfestation}%`;
+        elements.energyBar.style.width = `${energy}%`; 
+
+        // 2. Update Text Values
+        elements.moistureValue.textContent = Math.round(soilMoisture);
+        elements.nutrientValue.textContent = Math.round(nutrientLevel);
+        elements.pestValue.textContent = Math.round(pestInfestation);
+        elements.energyValue.textContent = Math.round(energy); 
+        elements.cycleCount.textContent = cycle;
+        elements.highScoreValue.textContent = highScore;
+        elements.managementRating.textContent = perfectCycles;
+
+
+        // 3. Update Status and Colors
+        const { status, bgColor, icon, statusTextColor } = getStatusAndIcon();
+        
+        // Pest bar color inverse: green when low, red when high
+        elements.pestBar.classList.toggle('bg-red-500', pestInfestation > 30);
+        elements.pestBar.classList.toggle('bg-green-500', pestInfestation <= 30);
+        // REMOVED: Fix for light mode gradient override in CSS
+        
+        // Energy bar color: purple when healthy, red when low
+        elements.energyBar.classList.toggle('bg-red-500', energy < ACTION_COST);
+        elements.energyBar.classList.toggle('bg-purple-500', energy >= ACTION_COST);
+
+        elements.cropStatusBox.textContent = status;
+        elements.cropIcon.textContent = icon;
+        elements.cropStatusBox.className = `px-5 py-1 rounded-full font-extrabold text-base shadow-xl ${bgColor} ${statusTextColor}`;
+
+        elements.cropIcon.classList.toggle('crop-icon-healthy', status === 'HEALTHY');
+
+        // 4. Disable/Enable action buttons
+        const canAct = energy >= ACTION_COST && !isGameOver && !isGamePaused;
+        elements.buttons.forEach(button => {
+            button.disabled = !canAct;
+        });
+
+        // 5. Update pause button state
+        elements.pauseButton.disabled = !isGameStarted || isGameOver;
+    }
+
+    function checkGameOver() {
+        // Death check is still strict: 5% or 95% boundary
+        if (soilMoisture <= 5 || nutrientLevel <= 5 || pestInfestation >= 95 || soilMoisture >= 95 || nutrientLevel >= 95) {
+            endGame(false);
+            return true;
+        }
+        
+        if (cycle >= MAX_CYCLE) {
+             endGame(true);
+            return true;
+        }
+        return false;
+    }
+
+    async function endGame(isWin) {
+        if (isGameOver) return;
+        isGameOver = true;
+        isGameStarted = false;
+        if (gameInterval) clearInterval(gameInterval); 
+
+        let message = `Crop managed for ${cycle} days.${perfectCycles} / 30 Perfect days achieved.`;
+        let modalType = 'loss'; 
+
+        // Calculate final score based on perfect cycles
+        score = Math.round((perfectCycles / MAX_CYCLE) * MAX_POSSIBLE_SCORE); 
+
+        if (isWin) {
+            const { rank, icon, color } = getRank(score);
+            message += `<br><br>Final Score: <span class="font-extrabold text-2xl ${color}">${score}</span> / ${MAX_POSSIBLE_SCORE}`;
+            message += `<br><span class="text-xl font-extrabold block mt-3 ${color}">${icon} RANK: ${rank} ${icon}</span>`;
+            
+            modalType = 'end';
+            
+            if (score > highScore) {
+                highScore = score;
+                message += "<br><span class='font-extrabold text-purple-400 mt-2 block'>-- NEW HIGH SCORE! --</span>";
+            }
+        } else {
+             message += `<br><br>The crop failed due to critical levels at Day ${cycle}. Final Score: 0.`;
+             modalType = 'loss';
+        }
+        
+        await saveGameState(); 
+        showModal('HARVEST REPORT', message, modalType);
+    }
+
+    function gameLoop() {
+        if (isGameOver || !isGameStarted || isGamePaused) return; 
+        
+        cycle += 1;
+        
+        if (isCyclePerfect()) {
+            perfectCycles += 1;
+        }
+
+        const settings = currentDifficulty;
+        const currentDecay = settings.decay + Math.random() * settings.randomDecay; 
+        const currentPestIncrease = settings.pestIncrease + Math.random() * settings.randomPestIncrease; 
+
+        soilMoisture -= currentDecay;
+        nutrientLevel -= currentDecay;
+        pestInfestation += currentPestIncrease;
+
+        energy = clamp(energy + ENERGY_RECHARGE_PER_CYCLE); 
+
+        soilMoisture = clamp(soilMoisture);
+        nutrientLevel = clamp(nutrientLevel);
+        pestInfestation = clamp(pestInfestation);
+
+        updateDisplay();
+        checkGameOver();
+    }
+
+    function handleAction(stat, operation, toolName, buttonElement) {
+        if (isGameOver || isGamePaused || energy < ACTION_COST) {
+            if (!isGameOver && !isGamePaused) showModal('LOW POWER', `Can't use **${toolName}**. Need ${ACTION_COST} Energy. Wait for recharge!`, 'info');
+            return;
+        }
+        
+        energy -= ACTION_COST;
+        const boost = getRandomBoost();
+        let valueChange = operation === 'add' ? boost : -boost; 
+
+        let warning = null;
+        const CRITICAL_LOW = 15;
+        const CRITICAL_HIGH = 85;
+
+        switch (stat) {
+            case 'moisture':
+                soilMoisture = clamp(soilMoisture + valueChange);
+                if (soilMoisture > CRITICAL_HIGH && operation === 'add') warning = 'MOISTURE SATURATION ALERT';
+                if (soilMoisture < CRITICAL_LOW && operation === 'subtract') warning = 'MOISTURE DEPLETION ALERT';
+                break;
+            case 'nutrient':
+                nutrientLevel = clamp(nutrientLevel + valueChange);
+                if (nutrientLevel > CRITICAL_HIGH && operation === 'add') warning = 'NUTRIENT TOXICITY ALERT';
+                if (nutrientLevel < CRITICAL_LOW && operation === 'subtract') warning = 'NUTRIENT DEPLETION ALERT';
+                break;
+            case 'pest':
+                pestInfestation = clamp(pestInfestation + valueChange); 
+                break;
+        }
+        
+        if (warning) {
+             togglePause(true); 
+             showModal(warning, `Value is nearing critical limits. Action paused. Acknowledge to resume.`, 'info');
+        }
+
+        buttonElement.classList.add('action-feedback');
+        setTimeout(() => { buttonElement.classList.remove('action-feedback'); }, 400); 
+        updateDisplay();
+    }
+    
+    function togglePause(forcePause = false) {
+        if (isGameOver) return;
+
+        isGamePaused = forcePause ? true : !isGamePaused;
+        const pauseButton = elements.pauseButton;
+        const speed = currentDifficulty.speed;
+
+        if (isGamePaused) {
+            clearInterval(gameInterval);
+            pauseButton.innerHTML = '▶️ RESUME SIMULATION';
+            pauseButton.classList.remove('bg-gray-600', 'hover:bg-gray-500', 'border-gray-400');
+            pauseButton.classList.add('bg-green-600', 'hover:bg-green-500', 'border-green-400');
+            if (!forcePause) {
+                showModal('SIMULATION PAUSED', 'The growth cycle is suspended. Click RESUME to continue.', 'pause');
+            }
+        } else {
+            gameInterval = setInterval(gameLoop, speed);
+            pauseButton.innerHTML = '⏸️ PAUSE SIMULATION';
+            pauseButton.classList.remove('bg-green-600', 'hover:bg-green-500', 'border-green-400');
+            pauseButton.classList.add('bg-gray-600', 'hover:bg-gray-500', 'border-gray-400');
+            elements.messageModal.classList.add('hidden');
+        }
+        updateDisplay();
+    }
+
+
+    // --- Modal and Game State Management ---
+    
+    function getRank(finalScore) {
+        if (finalScore >= 460) return { rank: "S-CLASS MASTER", color: "text-[#00ff7f]", icon: "👑" }; 
+        if (finalScore >= 400) return { rank: "A-GRADE EXPERT", color: "text-blue-400", icon: "💎" }; 
+        if (finalScore >= 350) return { rank: "B-GRADE MANAGER", color: "text-yellow-400", icon: "🌟" }; 
+        if (finalScore >= 250) return { rank: "C-GRADE APPRENTICE", color: "text-orange-400", icon: "👍" }; 
+        if (finalScore >= 150) return { rank: "D-GRADE TRAINEE", color: "text-red-400", icon: "⚠️" }; 
+        return { rank: "E-GRADE NOVICE", color: "text-gray-500", icon: "😥" }; 
+    }
+    
+    function showModal(title, message, type) {
+        let titleColor = 'text-[#00ff7f]';
+        let modalBgClass = 'bg-[#1a202c] border-[#00ff7f]';
+        let buttonText = 'Acknowledge & Continue'; 
+        let btnClass = '';
+
+        if (type === 'end') {
+            const { rank, color } = getRank(score);
+            titleColor = color;
+            modalBgClass = `bg-[#0d121c] border-4 ${color.replace('text-', 'border-')} shadow-xl shadow-white/50`;
+            elements.modalTitle.innerHTML = `👑 HARVEST REPORT`;
+            buttonText = 'Play Again'; 
+            elements.modalButton.onclick = hideModal;
+
+        } else if (type === 'loss') {
+             titleColor = 'text-red-500';
+             modalBgClass = 'bg-[#0d121c] border-red-500 shadow-xl shadow-red-500/50';
+             buttonText = 'Restart Mission';
+             elements.modalTitle.innerHTML = `💀 CRITICAL FAILURE`;
+             elements.modalButton.onclick = hideModal;
+             btnClass = `bg-red-600 text-white font-bold px-6 py-2 rounded-lg hover:bg-red-500 control-button border-red-400`;
+
+        } else if (type === 'pause') { 
+            titleColor = 'text-green-400';
+            modalBgClass = 'bg-[#1a202c] border-green-500';
+            elements.modalTitle.innerHTML = `🧊 ${title}`;
+            buttonText = 'RESUME SIMULATION';
+            elements.modalButton.onclick = () => togglePause(false);
+            btnClass = `bg-green-600 text-white font-bold px-6 py-2 rounded-lg hover:bg-green-500 control-button border-green-400`;
+
+        } else { 
+            titleColor = 'text-yellow-400';
+            modalBgClass = 'bg-[#1a202c] border-yellow-500';
+            elements.modalTitle.innerHTML = `💡 ${title}`;
+            buttonText = 'Acknowledge & Resume';
+            elements.modalButton.onclick = () => togglePause(false);
+            btnClass = `bg-green-600 text-white font-bold px-6 py-2 rounded-lg hover:bg-green-500 control-button text-base border-green-400`;
+        }
+        
+        // If specific btnClass not set, use default
+        if(!btnClass) btnClass = `bg-[#00ff7f] text-gray-900 font-bold px-6 py-2 rounded-lg hover:bg-green-300 control-button text-base border-green-300`;
+
+        elements.modalTitle.className = `text-2xl font-extrabold mb-3 ${titleColor} header-title`;
+        elements.modalMessage.innerHTML = message;
+        elements.modalContent.className = `p-6 rounded-xl shadow-2xl text-center max-w-sm border-4 ${modalBgClass}`;
+        elements.modalButton.textContent = buttonText;
+        elements.modalButton.className = btnClass;
+
+        // REMOVED: Light Theme Override for Modals
+        
+        elements.messageModal.classList.remove('hidden');
+    }
+    
+    function hideModal() {
+        elements.messageModal.classList.add('hidden');
+        
+        if (isGameOver) { 
+            isGameOver = false; 
+            elements.initialOverlay.classList.remove('hidden');
+            elements.mainStartScreen.classList.remove('hidden'); 
+            elements.difficultySelectionContent.classList.add('hidden'); 
+            elements.gameContent.classList.add('opacity-0');
+            elements.headerTitle.innerHTML = `AGRI-MANAGER`;
+            updateDisplay();
+        } 
+    }
+
+    function showDifficultySelection() {
+        elements.mainStartScreen.classList.add('hidden');
+        elements.difficultySelectionContent.classList.remove('hidden');
+    }
+
+    window.hideDifficultySelection = function() {
+        elements.difficultySelectionContent.classList.add('hidden');
+        elements.mainStartScreen.classList.remove('hidden');
+    }
+
+    function startSimulation(difficultyKey) {
+        elements.initialOverlay.classList.add('hidden');
+        elements.gameContent.classList.remove('opacity-0');
+        
+        soilMoisture = 50; nutrientLevel = 50; pestInfestation = 0; energy = 100;
+        cycle = 0; score = 0; perfectCycles = 0;
+        isGameOver = false; isGameStarted = true; isGamePaused = false;
+        
+        currentDifficulty = DIFFICULTY_SETTINGS[difficultyKey] || DIFFICULTY_SETTINGS.easy;
+        
+        elements.headerTitle.innerHTML = `🌿 ${currentDifficulty.label} MODE`;
+
+        if (gameInterval) clearInterval(gameInterval);
+        gameInterval = setInterval(gameLoop, currentDifficulty.speed);
+        
+        updateDisplay();
+        elements.messageModal.classList.add('hidden');
+    }
+    
+    // --- New Keyboard Control Functionality ---
+    document.addEventListener('keydown', (event) => {
+        if (!isGameStarted || isGameOver || isGamePaused) return;
+
+        let actionButton = null;
+
+        switch (event.key.toLowerCase()) {
+            case 'j':
+                actionButton = elements.buttons[0]; // Water
+                break;
+            case 'k':
+                actionButton = elements.buttons[1]; // Feed
+                break;
+            case 'l':
+                actionButton = elements.buttons[2]; // Shield
+                break;
+            default:
+                return; // Ignore other keys
+        }
+
+        // Only proceed if the action button is not disabled
+        if (actionButton && !actionButton.disabled) {
+            actionButton.click(); // Trigger the associated click handler
+        }
+    });
+
+
+    window.onload = () => {
+        elements.initialOverlay.classList.remove('hidden');
+        elements.gameContent.classList.add('opacity-0');
+        
+        // REMOVED: toggleTheme(true);
+
+        setTimeout(() => {
+            if (!isAuthReady) {
+               finishLoading();
+            }
+        }, 500); 
+
+        initializeFirebase();
+    };
+
+    window.showDifficultySelection = showDifficultySelection;
+    window.startSimulation = startSimulation;
+    window.hideModal = hideModal;
+    window.handleAction = handleAction;
+    window.togglePause = togglePause;
+    // REMOVED: window.toggleTheme = toggleTheme;
+</script>
+</body>
+</html>
